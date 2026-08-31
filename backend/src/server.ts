@@ -4,8 +4,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import { connectDB } from "./config/db";
 import authRoutes from "./routes/authRoutes";
-import organizationRoutes from "./routes/organizationRoutes";
-import accessRequestRoutes from "./routes/accessRequestRoutes";
+import userRoutes from "./routes/userRoutes";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -15,8 +14,7 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.use("/api/auth", authRoutes);
-app.use("/api/organizations", organizationRoutes);
-app.use("/api/access-requests", accessRequestRoutes);
+app.use("/api/users", userRoutes);
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });

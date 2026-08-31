@@ -6,10 +6,14 @@ const userSchema = new Schema(
     name: { type: String, required: true },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: true },
-    accountType: { type: String, enum: ["patient", "doctor"], required: true },
-    isPlatformOwner: { type: Boolean, default: false },
-    accountStatus: { type: String, enum: ["active", "disabled"], default: "active" },
+    role: { type: String, enum: ["owner", "doctor", "patient"], default: "patient" },
+
+    // doctor only
+    specialization: { type: String },
+
+    // patient only
     dateOfBirth: { type: Date },
+    assignedDoctor: { type: Schema.Types.ObjectId, ref: "User" },
   },
   { timestamps: true }
 );

@@ -3,34 +3,31 @@
 ```
 carepulse/
 │
-├── frontend/                     # Next.js
+├── frontend/                 # Next.js
 │   ├── .env.local
 │   ├── app/
 │   │   ├── login/page.tsx
 │   │   ├── register/page.tsx
 │   │   └── dashboard/page.tsx
 │   ├── components/
-│   │   ├── AuthPathSelector.tsx  # Patient / Doctor & Healthcare Staff
 │   │   ├── LoginForm.tsx
-│   │   ├── RegisterForm.tsx      # details -> OTP -> password -> (doctor) hospital/independent access request
+│   │   ├── RegisterForm.tsx      # details -> OTP -> password
+│   │   ├── dashboard/             # OwnerDashboard/DoctorDashboard/PatientDashboard (built, not rendered yet)
 │   │   └── ui/
 │   └── package.json
 │
-├── backend/                      # Node.js + Express
+├── backend/                  # Node.js + Express
 │   ├── .env
 │   ├── src/
 │   │   ├── config/db.ts
 │   │   ├── models/
-│   │   │   ├── User.ts
-│   │   │   ├── Organization.ts
-│   │   │   ├── Role.ts                     # hospital-defined, mutable permissions
-│   │   │   ├── OrganizationMembership.ts   # the user <-> org <-> role join, with approval workflow
-│   │   │   ├── AccessRequest.ts
-│   │   │   ├── PatientConsent.ts           # model only for now, no endpoints yet
-│   │   │   └── PendingRegistration.ts      # OTP
+│   │   │   ├── User.ts               # role: owner | doctor | patient
+│   │   │   └── PendingRegistration.ts # OTP
 │   │   ├── controllers/
+│   │   │   ├── authController.ts
+│   │   │   └── userController.ts     # patients/doctors RBAC endpoints
 │   │   ├── routes/
-│   │   ├── middleware/auth.ts    # requireAuth, requirePlatformOwner, requirePermission
+│   │   ├── middleware/auth.ts        # requireAuth, requireRole
 │   │   └── server.ts
 │   └── package.json
 │
@@ -42,7 +39,7 @@ carepulse/
 - **Frontend**: Next.js (App Router) + TypeScript
 - **Backend**: Node.js + Express + TypeScript
 - **Database**: MongoDB (via Mongoose)
-- **Auth**: JWT (just `{ id }`) in an httpOnly cookie. `proxy.ts` in the frontend gates `/dashboard` by checking with the backend before rendering.
+- **Auth**: JWT (`{ id, role }`) in an httpOnly cookie. `proxy.ts` in the frontend gates `/dashboard` by checking with the backend before rendering.
 
 ## Setup
 
@@ -65,9 +62,9 @@ SEED_EMAIL=
 SEED_PASSWORD=
 ```
 
-`frontend/.env.local` needs `BACKEND_URL` (server-side, used for the dashboard auth check and `proxy.ts`) and `NEXT_PUBLIC_API_URL` (client-side, used by the registration form's first three steps).
+`frontend/.env.local` needs `BACKEND_URL` (server-side, used for the dashboard auth check and `proxy.ts`) and `NEXT_PUBLIC_API_URL` (client-side, used by the registration form).
 
-Seed a platform owner + demo hospital (with Management/Doctor/ECG Technician roles) + a sample patient, so the register flow's hospital/role dropdowns and the approval flow are actually usable:
+Seed an owner, a doctor, and a patient (the patient pre-assigned to the doctor):
 
 ```
 cd backend && npm run seed
@@ -80,25 +77,25 @@ cd backend && npm run dev    # http://localhost:5000
 cd frontend && npm run dev   # http://localhost:3000
 ```
 
-Visit `http://localhost:3000` — it redirects to `/login`. Both `/login` and `/register` show the two entry paths (Patient / Doctor & Healthcare Staff) up front; Owner is never a signup choice (granted only via the seed script / direct DB flag).
+Visit `http://localhost:3000` — it redirects to `/login`. Register at `/register` or log in with a seeded account to reach `/dashboard`.
 
 ## Registration flow
 
 1. `POST /api/auth/register/start` `{ name, email }` → 6-digit OTP, bcrypt-hashed into a `PendingRegistration` doc, emailed via Brevo. 60s resend cooldown; abandoned pending registrations auto-expire after 24h.
 2. `POST /api/auth/register/resend-otp` `{ email }` — same cooldown, plus 5 resends/hour.
 3. `POST /api/auth/register/verify-otp` `{ email, otp }` — 10 min expiry, max 5 wrong attempts before lockout.
-4. `POST /api/auth/register/complete` `{ email, password, confirmPassword, accountType }` — `accountType` is `"patient"` or `"doctor"`, set from the path the user picked. Creates the `User` (bcrypt-hashed password), deletes the pending doc.
+4. `POST /api/auth/register/complete` `{ email, password, confirmPassword }` — creates the `User` with `role: "patient"` (bcrypt-hashed password), deletes the pending doc.
 
-Patients land on `/login` after this. Doctors are auto-logged-in (via the same-origin `/api/auth/login` rewrite, so the cookie actually works on `/dashboard` — the first three registration steps call the backend directly via `NEXT_PUBLIC_API_URL`, which is cross-origin and fine since no cookie is needed yet) and shown a "request hospital access" step before reaching the dashboard, with a "skip for now" escape hatch.
+## Roles
 
-## Authorization model
+`User.role` is `owner` / `doctor` / `patient` (defaults to `patient`), plus `specialization` (doctor) and `assignedDoctor` (patient). RBAC is enforced via `requireRole(...roles)` in `middleware/auth.ts`:
 
-`identity → organization membership → org-specific role → permissions → resource access`. Nothing is trusted from the JWT beyond the user's id — every permission check re-reads the caller's `OrganizationMembership` (must be `status: "active"` for that specific org) and its `Role.permissions` map from the DB. A role's permissions are hospital-defined key/value pairs (e.g. `manage_roles`, `approve_access_requests`, `view_ecg`), not a fixed enum — two hospitals can define completely different roles.
+- `GET /api/users/patients` — owner sees all patients; doctor sees only their assigned patients.
+- `GET /api/users/doctors` — owner only.
+- `PATCH /api/users/patients/:id/assign-doctor` — owner only.
 
-- `Organization`: `hospital` / `pharmacy` / `independent` / `other`. Only the platform owner (`isPlatformOwner: true`) can create one.
-- `Role`: scoped to one `organizationId`; hospital management creates/edits/disables them (`manage_roles` permission) *before* anyone can request them.
-- `OrganizationMembership`: the join, created/activated only once an `AccessRequest` is approved — never created directly by a user.
-- `AccessRequest`: `org_membership` (doctor requests a specific, already-existing, active role at a specific hospital — the backend re-validates the role actually belongs to that org and is active, it never trusts the frontend's selection) or `independent_doctor` (routed to the platform owner instead of any hospital). `patient_share` / `doctor_patient_access` types exist on the model for the patient-consent work described below but have no endpoints yet.
-- Hospital admin rights (`manage_users`, `manage_roles`, `approve_access_requests`, etc.) are just permissions on whatever role a user holds *at that organization* — confirmed to not leak across organizations (a hospital's management has zero authority at a different hospital).
+The `OwnerDashboard` / `DoctorDashboard` / `PatientDashboard` components exist in `components/dashboard/` and call these endpoints, but `/dashboard` currently renders only a minimal "Welcome, [name]" placeholder — they're built but not wired in yet.
 
-**Not built yet** (models exist, no endpoints/UI): patient-initiated data-sharing requests, doctors requesting access to a specific patient, and `PatientConsent`-based scoped access. Also not built: a hospital-management admin UI — role/org creation and request approval are real, working, tested endpoints, but management currently interacts with them via API only.
+## Note
+
+An earlier version of this project replaced the flat `role` field with a full multi-organization Role/Permission/AccessRequest system (hospitals, mutable roles, approval workflows). That was reverted at the user's request back to this simpler flat-role model — the organization/permission work is not present in the current codebase.

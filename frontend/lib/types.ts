@@ -1,23 +1,24 @@
+export interface DoctorSummary {
+  _id: string;
+  name: string;
+  email: string;
+  specialization?: string;
+}
+
+export interface PatientSummary {
+  _id: string;
+  name: string;
+  email: string;
+  dateOfBirth?: string;
+  assignedDoctor?: DoctorSummary | null;
+}
+
 export interface CurrentUser {
   _id: string;
   name: string;
   email: string;
-  accountType: "patient" | "doctor";
-  isPlatformOwner: boolean;
-  accountStatus: "active" | "disabled";
+  role: "owner" | "doctor" | "patient";
+  specialization?: string;
   dateOfBirth?: string;
-}
-
-export interface Organization {
-  _id: string;
-  name: string;
-  type: "hospital" | "pharmacy" | "independent" | "other";
-  status: "active" | "disabled";
-  contactEmail?: string;
-}
-
-export interface OrgRole {
-  _id: string;
-  name: string;
-  status: "active" | "disabled";
+  assignedDoctor?: DoctorSummary | null;
 }

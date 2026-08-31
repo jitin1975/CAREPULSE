@@ -5,13 +5,11 @@ import { useRouter } from "next/navigation";
 import { AlertCircle } from "lucide-react";
 import Input from "@/components/ui/Input";
 import Button from "@/components/ui/Button";
-import AuthPathSelector, { type AuthPath } from "@/components/AuthPathSelector";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginForm() {
   const router = useRouter();
-  const [path, setPath] = useState<AuthPath>("patient");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
@@ -57,42 +55,39 @@ export default function LoginForm() {
   }
 
   return (
-    <div>
-      <AuthPathSelector value={path} onChange={setPath} disabled={submitting} />
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
-        {formError && (
-          <div className="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>{formError}</span>
-          </div>
-        )}
+    <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
+      {formError && (
+        <div className="flex items-start gap-2 rounded-xl border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+          <span>{formError}</span>
+        </div>
+      )}
 
-        <Input
-          id="email"
-          label="Email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          error={fieldErrors.email}
-        />
+      <Input
+        id="email"
+        label="Email"
+        type="email"
+        autoComplete="email"
+        placeholder="you@example.com"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        error={fieldErrors.email}
+      />
 
-        <Input
-          id="password"
-          label="Password"
-          type="password"
-          autoComplete="current-password"
-          placeholder="••••••••"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          error={fieldErrors.password}
-        />
+      <Input
+        id="password"
+        label="Password"
+        type="password"
+        autoComplete="current-password"
+        placeholder="••••••••"
+        value={password}
+        onChange={(e) => setPassword(e.target.value)}
+        error={fieldErrors.password}
+      />
 
-        <Button type="submit" size="lg" loading={submitting} className="mt-1 w-full">
-          {submitting ? "Logging in..." : "Log in"}
-        </Button>
-      </form>
-    </div>
+      <Button type="submit" size="lg" loading={submitting} className="mt-1 w-full">
+        {submitting ? "Logging in..." : "Log in"}
+      </Button>
+    </form>
   );
 }

@@ -164,15 +164,10 @@ export async function verifyOtp(req: AuthedRequest, res: Response) {
   res.json({ message: "Email verified" });
 }
 
-const ACCOUNT_TYPES = ["patient", "doctor"];
-
 export async function completeRegistration(req: AuthedRequest, res: Response) {
-  const { email, password, confirmPassword, accountType } = req.body ?? {};
+  const { email, password, confirmPassword } = req.body ?? {};
   if (typeof email !== "string" || !EMAIL_REGEX.test(email)) {
     return res.status(400).json({ message: "A valid email is required" });
-  }
-  if (typeof accountType !== "string" || !ACCOUNT_TYPES.includes(accountType)) {
-    return res.status(400).json({ message: `accountType must be one of: ${ACCOUNT_TYPES.join(", ")}` });
   }
   if (typeof password !== "string" || password.length < PASSWORD_MIN_LENGTH) {
     return res.status(400).json({ message: `Password must be at least ${PASSWORD_MIN_LENGTH} characters` });
@@ -193,10 +188,10 @@ export async function completeRegistration(req: AuthedRequest, res: Response) {
     return res.status(409).json({ message: "An account with this email already exists" });
   }
 
-  const user = await User.create({ name: pending.name, email: normalizedEmail, password, accountType });
+  await User.create({ name: pending.name, email: normalizedEmail, password, role: "patient" });
   await pending.deleteOne();
 
-  res.status(201).json({ message: "Registration complete", id: user._id, accountType: user.accountType });
+  res.status(201).json({ message: "Registration complete" });
 }
 
 export async function login(req: AuthedRequest, res: Response) {
@@ -211,14 +206,20 @@ export async function login(req: AuthedRequest, res: Response) {
   const valid = await (user as any).comparePassword(password);
   if (!valid) return res.status(401).json({ message: "Invalid credentials" });
 
-  const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET as string, { expiresIn: "7d" });
+  const token = jwt.sign(
+    { id: user._id, role: user.role },
+    process.env.JWT_SECRET as string,
+    { expiresIn: "7d" }
+  );
 
   res.cookie("token", token, COOKIE_OPTIONS);
-  res.json({ id: user._id, name: user.name, email: user.email, accountType: user.accountType });
+  res.json({ id: user._id, name: user.name, email: user.email, role: user.role });
 }
 
 export async function me(req: AuthedRequest, res: Response) {
-  const user = await User.findById(req.userId).select("-password");
+  const user = await User.findById(req.userId)
+    .select("-password")
+    .populate("assignedDoctor", "name email specialization");
   if (!user) return res.status(404).json({ message: "User not found" });
   res.json(user);
 }

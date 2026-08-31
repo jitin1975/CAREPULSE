@@ -1,4 +1,4 @@
-import { OTP_EXPIRY_MINUTES } from "../utils/otp";
+import { OTP_EXPIRY_MINUTES } from "../../shared/utils/otp";
 
 const BREVO_API_URL = "https://api.brevo.com/v3/smtp/email";
 

@@ -1,9 +1,11 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { Sparkles } from "lucide-react";
 import Logo from "@/components/ui/Logo";
-import Card from "@/components/ui/Card";
-import LogoutButton from "@/components/LogoutButton";
+import LogoutButton from "@/components/auth/LogoutButton";
+import ConsentPanel from "@/components/dashboard/ConsentPanel";
+import VitalsPanel from "@/components/dashboard/VitalsPanel";
+import OwnerDashboard from "@/components/dashboard/OwnerDashboard";
+import HospitalAdminDashboard from "@/components/dashboard/HospitalAdminDashboard";
 import type { CurrentUser } from "@/lib/types";
 
 export default async function DashboardPage() {
@@ -39,14 +41,16 @@ export default async function DashboardPage() {
           </p>
         </div>
 
-        <Card className="mt-12 flex flex-col items-center gap-3 border-dashed p-10 text-center">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-blue-50 to-teal-50 text-blue-600">
-            <Sparkles className="h-5 w-5" />
-          </div>
-          <p className="text-sm font-medium text-slate-700">
-            Patient monitoring and AI capabilities are coming soon.
-          </p>
-        </Card>
+        {user.accountType === "patient" ? (
+          <>
+            <VitalsPanel patientId={user._id} />
+            <ConsentPanel />
+          </>
+        ) : user.isPlatformOwner ? (
+          <OwnerDashboard currentUserId={user._id} />
+        ) : (
+          <HospitalAdminDashboard />
+        )}
       </main>
     </div>
   );

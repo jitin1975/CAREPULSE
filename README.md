@@ -10,24 +10,30 @@ carepulse/
 │   │   ├── register/page.tsx
 │   │   └── dashboard/page.tsx
 │   ├── components/
-│   │   ├── LoginForm.tsx
-│   │   ├── RegisterForm.tsx      # details -> OTP -> password
+│   │   ├── auth/                  # LoginForm, RegisterForm (details -> OTP -> password), LogoutButton
 │   │   ├── dashboard/             # OwnerDashboard/DoctorDashboard/PatientDashboard (built, not rendered yet)
 │   │   └── ui/
 │   └── package.json
 │
-├── backend/                  # Node.js + Express
+├── backend/                  # Node.js + Express, modular monolith
 │   ├── .env
 │   ├── src/
+│   │   ├── modules/
+│   │   │   ├── auth/
+│   │   │   │   ├── authController.ts
+│   │   │   │   ├── authRoutes.ts
+│   │   │   │   ├── PendingRegistration.ts  # OTP
+│   │   │   │   └── emailService.ts
+│   │   │   └── users/
+│   │   │       ├── userController.ts       # patients/doctors RBAC endpoints
+│   │   │       ├── userRoutes.ts
+│   │   │       └── User.ts                 # role: owner | doctor | patient
+│   │   ├── shared/
+│   │   │   ├── middleware/auth.ts    # requireAuth, requireRole
+│   │   │   ├── utils/otp.ts
+│   │   │   └── types/express.ts      # AuthedRequest
 │   │   ├── config/db.ts
-│   │   ├── models/
-│   │   │   ├── User.ts               # role: owner | doctor | patient
-│   │   │   └── PendingRegistration.ts # OTP
-│   │   ├── controllers/
-│   │   │   ├── authController.ts
-│   │   │   └── userController.ts     # patients/doctors RBAC endpoints
-│   │   ├── routes/
-│   │   ├── middleware/auth.ts        # requireAuth, requireRole
+│   │   ├── scripts/seedUser.ts
 │   │   └── server.ts
 │   └── package.json
 │
@@ -88,7 +94,7 @@ Visit `http://localhost:3000` — it redirects to `/login`. Register at `/regist
 
 ## Roles
 
-`User.role` is `owner` / `doctor` / `patient` (defaults to `patient`), plus `specialization` (doctor) and `assignedDoctor` (patient). RBAC is enforced via `requireRole(...roles)` in `middleware/auth.ts`:
+`User.role` is `owner` / `doctor` / `patient` (defaults to `patient`), plus `specialization` (doctor) and `assignedDoctor` (patient). RBAC is enforced via `requireRole(...roles)` in `shared/middleware/auth.ts`:
 
 - `GET /api/users/patients` — owner sees all patients; doctor sees only their assigned patients.
 - `GET /api/users/doctors` — owner only.

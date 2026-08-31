@@ -1,76 +1,52 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { DoctorSummary, PatientSummary } from "@/lib/types";
+import { Building2, Users, Stethoscope, HeartPulse, UserCheck } from "lucide-react";
+import Card from "@/components/ui/Card";
+import OwnerOrganizations from "@/components/dashboard/OwnerOrganizations";
+import OwnerPlatformUsers from "@/components/dashboard/OwnerPlatformUsers";
+import type { PlatformOverview } from "@/lib/types";
 
-export default function OwnerDashboard() {
-  const [patients, setPatients] = useState<PatientSummary[]>([]);
-  const [doctors, setDoctors] = useState<DoctorSummary[]>([]);
-  const [loading, setLoading] = useState(true);
+const STATS: { key: keyof PlatformOverview; label: string; icon: typeof Building2 }[] = [
+  { key: "totalOrganizations", label: "Total organizations", icon: Building2 },
+  { key: "activeHospitals", label: "Active hospitals", icon: HeartPulse },
+  { key: "independentDoctors", label: "Independent doctors", icon: Stethoscope },
+  { key: "totalPatients", label: "Total patients", icon: Users },
+  { key: "activeUsers", label: "Active users", icon: UserCheck },
+];
 
-  function loadData() {
-    Promise.all([
-      fetch("/api/users/patients", { credentials: "include" }).then((res) => res.json()),
-      fetch("/api/users/doctors", { credentials: "include" }).then((res) => res.json()),
-    ]).then(([p, d]) => {
-      setPatients(p);
-      setDoctors(d);
-      setLoading(false);
-    });
-  }
+interface OwnerDashboardProps {
+  currentUserId: string;
+}
 
-  useEffect(loadData, []);
+export default function OwnerDashboard({ currentUserId }: OwnerDashboardProps) {
+  const [overview, setOverview] = useState<PlatformOverview | null>(null);
 
-  async function handleAssign(patientId: string, doctorId: string) {
-    if (!doctorId) return;
-    await fetch(`/api/users/patients/${patientId}/assign-doctor`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ doctorId }),
-    });
-    loadData();
-  }
-
-  if (loading) return <p>Loading...</p>;
+  useEffect(() => {
+    fetch("/api/platform/overview", { credentials: "include" })
+      .then((res) => res.json())
+      .then(setOverview);
+  }, []);
 
   return (
-    <section>
-      <h2>All patients</h2>
-      {patients.length === 0 ? (
-        <p>No patients yet.</p>
-      ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Assigned doctor</th>
-            </tr>
-          </thead>
-          <tbody>
-            {patients.map((p) => (
-              <tr key={p._id}>
-                <td>{p.name}</td>
-                <td>{p.email}</td>
-                <td>
-                  <select
-                    value={p.assignedDoctor?._id ?? ""}
-                    onChange={(e) => handleAssign(p._id, e.target.value)}
-                  >
-                    <option value="">Unassigned</option>
-                    {doctors.map((d) => (
-                      <option key={d._id} value={d._id}>
-                        {d.name}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
+    <div>
+      <Card className="mt-12 p-8">
+        <h2 className="text-sm font-semibold text-slate-900">Platform overview</h2>
+        <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {STATS.map((s) => (
+            <div key={s.key} className="rounded-xl border border-slate-200 p-4">
+              <s.icon className="h-4 w-4 text-blue-600" />
+              <p className="mt-2 text-xl font-semibold text-slate-900">
+                {overview ? overview[s.key] : "—"}
+              </p>
+              <p className="text-xs text-slate-500">{s.label}</p>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <OwnerOrganizations />
+      <OwnerPlatformUsers currentUserId={currentUserId} />
+    </div>
   );
 }

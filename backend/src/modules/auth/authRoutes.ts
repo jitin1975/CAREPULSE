@@ -7,8 +7,8 @@ import {
   resendOtp,
   verifyOtp,
   completeRegistration,
-} from "../controllers/authController";
-import { requireAuth } from "../middleware/auth";
+} from "./authController";
+import { requireAuth } from "../../shared/middleware/auth";
 
 const router = Router();
 

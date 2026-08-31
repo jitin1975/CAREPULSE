@@ -3,8 +3,12 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { connectDB } from "./config/db";
-import authRoutes from "./routes/authRoutes";
-import userRoutes from "./routes/userRoutes";
+import authRoutes from "./modules/auth/authRoutes";
+import organizationRoutes from "./modules/organizations/organizationRoutes";
+import accessRequestRoutes from "./modules/access/accessRequestRoutes";
+import consentRoutes from "./modules/consent/consentRoutes";
+import vitalRoutes from "./modules/vitals/vital.routes";
+import platformRoutes from "./modules/platform/platformRoutes";
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -14,7 +18,11 @@ app.use(express.json());
 app.use(cookieParser());
 
 app.use("/api/auth", authRoutes);
-app.use("/api/users", userRoutes);
+app.use("/api/organizations", organizationRoutes);
+app.use("/api/access-requests", accessRequestRoutes);
+app.use("/api/consent", consentRoutes);
+app.use("/api/vitals", vitalRoutes);
+app.use("/api/platform", platformRoutes);
 
 app.get("/api/health", (_req, res) => {
   res.json({ status: "ok" });
